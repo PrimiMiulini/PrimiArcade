@@ -1,0 +1,11 @@
+{
+  "name": "PRIMI ARCADE",
+  "short_name": "PRIMI ARCADE",
+  "description": "One More Run. One More Record.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#10172b",
+  "theme_color": "#10172b",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

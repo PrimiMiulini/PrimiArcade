@@ -1,0 +1,137 @@
+:root {
+  /* PRIMI ARCADE palette: The Forgotten Woods. */
+  --bg: #10172b; /* dark navy */
+  --surface: #18223d;
+  --surface-elevated: #24314f;
+  --shade: #0c1222;
+  --primary: #e8be54; /* gold: CTA and reward */
+  --primary-shade: #b48a2c;
+  --secondary: #6ee7c8; /* mint: timer and status */
+  --secondary-shade: #3fb596;
+  --forest: #1b5745; /* environment */
+  --soul: #9b6bff; /* soul and magic */
+  --soul-shade: #6b45c4;
+  --danger: #e0475b; /* crimson: danger and game over */
+  --danger-shade: #a8303f;
+  --text: #f9fafb;
+  --muted: #a5b4cc;
+
+  --font-pixel: 'Press Start 2P', ui-monospace, monospace;
+  --font-body: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--secondary);
+}
+
+:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  padding: 1px 6px;
+  font-family: var(--font-body);
+  font-size: 0.85em;
+  text-align: center;
+  color: var(--text);
+  background: var(--surface-elevated);
+  box-shadow: inset 0 -2px 0 #000;
+}
+
+input[type='text'],
+input[type='password'] {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--surface-elevated);
+  padding: 10px 12px;
+  min-height: 48px;
+}
+input[type='text']:focus,
+input[type='password']:focus {
+  border-color: var(--secondary);
+  outline: none;
+}
+
+input[type='checkbox'] {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--primary);
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+/* Optional CRT scanlines. Pointer events pass through so it never blocks input. */
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px);
+  display: none;
+}
+:root[data-crt='on'] .crt-overlay {
+  display: block;
+}
+
+:root[data-reduced-motion='on'] *,
+:root[data-reduced-motion='on'] *::before,
+:root[data-reduced-motion='on'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Mobile-first touch behaviour: no grey tap flash, no double-tap zoom delay. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+a,
+button {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Show hints for the input the device actually has. Touch is the default. */
+.pointer-only {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pointer-only {
+    display: revert;
+  }
+  .touch-only {
+    display: none;
+  }
+}
