@@ -4,3 +4,6 @@ dist/
 .env
 .DS_Store
 .vercel
+
+# Private deploy notes (kept on this computer, not on GitHub)
+DEPLOY.md
