@@ -20,13 +20,14 @@ import PixelIcon from './PixelIcon.vue'
   right: 0;
   bottom: 0;
   z-index: 50;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  display: flex;
   background: var(--surface);
   border-top: 4px solid var(--surface-elevated);
   padding-bottom: env(safe-area-inset-bottom);
 }
 .tab {
+  /* Labels differ a lot in length, so each tab grows from its own width. */
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   align-items: center;

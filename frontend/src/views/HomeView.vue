@@ -35,12 +35,12 @@ import { comingSoon, games } from '@/games/registry'
     </section>
   </div>
 
-  <nav aria-labelledby="more-title">
-    <h2 id="more-title" class="section-title">Your stuff</h2>
+  <nav aria-labelledby="ranks-title">
+    <h2 id="ranks-title" class="section-title">Leaderboards</h2>
     <div class="quick">
-      <RouterLink to="/shop" class="quick-link"><b>Shop</b><span>Woodcutter heroes and Relics</span></RouterLink>
-      <RouterLink to="/codex" class="quick-link"><b>Codex</b><span>Woodcutter discoveries and feats</span></RouterLink>
-      <RouterLink to="/leaderboard" class="quick-link"><b>Leaderboard</b><span>Top scores in every game</span></RouterLink>
+      <RouterLink v-for="game in games" :key="game.slug" :to="`/leaderboard?game=${game.slug}`" class="quick-link">
+        <b>{{ game.name }}</b><span>See the top scores</span>
+      </RouterLink>
     </div>
   </nav>
 </template>

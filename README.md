@@ -14,7 +14,7 @@ One bowl, many games. A mobile-first, retro pixel-art web arcade with two games 
 ![Vite](https://img.shields.io/badge/Vite-8-646cff?logo=vite&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3-000000?logo=flask&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL%20%2F%20TiDB-4479a1?logo=mysql&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-175%20passing-2ea44f)
+![Tests](https://img.shields.io/badge/tests-177%20passing-2ea44f)
 
 <!-- Live demo: put your Vercel URL here, e.g. **[▶ Play now](https://your-app.vercel.app)** -->
 
@@ -75,7 +75,7 @@ a leaderboard whose scores are verified by the server, and cloud save between de
 
 ### 🏆 Progression
 - **Gold and Soul** (Woodcutter only) from chops, score milestones, hero mastery and 13 achievements.
-- **Shop** to unlock heroes and Relics, and a **Codex** with heroes, discovered
+- **Shop** to unlock heroes and Relics (opened from Woodcutter), and a **Codex** with heroes, discovered
   Blessings, Relics, achievements and a **Chronicle** of your last 20 runs.
 
 ### 🌐 Online (optional)

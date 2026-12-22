@@ -42,7 +42,8 @@ function saveName() {
         </div>
       </div>
 
-      <form class="name-form" @submit.prevent="saveName">
+      <!-- Signed in, the account name is used everywhere, so this device-only name would do nothing. -->
+      <form v-if="!isSignedIn()" class="name-form" @submit.prevent="saveName">
         <label for="display-name">Display name</label>
         <div class="name-row">
           <input
@@ -93,7 +94,7 @@ function saveName() {
       <StatTile label="Relics" :value="`${progress.ownedRelics.length}/${RELICS.length}`" />
       <StatTile label="Achievements" :value="`${Object.keys(progress.achievements).length}/${ACHIEVEMENTS.length}`" />
     </div>
-    <p class="hint"><RouterLink to="/codex">Open the Codex</RouterLink> for details and your run Chronicle.</p>
+    <p class="hint"><RouterLink to="/woodcutter/codex">Open the Codex</RouterLink> for details and your run Chronicle.</p>
   </section>
 </template>
 

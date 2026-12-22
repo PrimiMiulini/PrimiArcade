@@ -246,9 +246,14 @@ function onStagePointer(e: PointerEvent) {
 
       <div v-if="phase === 'ready'" class="overlay overlay--soft">
         <p class="overlay-title">Ready?</p>
-        <p class="overlay-text touch-only">Tap <kbd>LEFT</kbd> or <kbd>RIGHT</kbd> to start chopping.</p>
+        <p class="overlay-text touch-only">Tap <kbd>LEFT</kbd> or <kbd>RIGHT</kbd> to start.</p>
         <p class="overlay-text pointer-only"><kbd>A</kbd>/<kbd>←</kbd> or <kbd>D</kbd>/<kbd>→</kbd> to start. <kbd>W</kbd> skill, <kbd>S</kbd> ultimate, <kbd>Esc</kbd> pause.</p>
-        <LoadoutPanel class="interactive" @change="onLoadoutChange" />
+        <LoadoutPanel class="interactive loadout" @change="onLoadoutChange" />
+        <nav class="game-links interactive" aria-label="Woodcutter">
+          <RouterLink to="/woodcutter/shop">Shop</RouterLink>
+          <RouterLink to="/woodcutter/codex">Codex</RouterLink>
+          <RouterLink to="/leaderboard?game=woodcutter">Leaderboard</RouterLink>
+        </nav>
       </div>
 
       <BlessingOffer
@@ -319,6 +324,11 @@ function onStagePointer(e: PointerEvent) {
           <PixelButton class="retry" @click="retry">↻ Retry</PixelButton>
           <PixelButton variant="ghost" @click="exit">Back to arcade</PixelButton>
         </div>
+        <nav class="game-links" aria-label="Woodcutter">
+          <RouterLink to="/woodcutter/shop">Shop</RouterLink>
+          <RouterLink to="/woodcutter/codex">Codex</RouterLink>
+          <RouterLink to="/leaderboard?game=woodcutter">Leaderboard</RouterLink>
+        </nav>
         <p class="overlay-hint pointer-only"><kbd>Enter</kbd> / <kbd>Space</kbd> to retry</p>
     </div>
 
@@ -550,6 +560,34 @@ function onStagePointer(e: PointerEvent) {
 }
 .interactive {
   pointer-events: auto;
+}
+/* On short screens the loadout scrolls, so the links below it always stay in view. */
+.loadout {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* Shop, Codex and Leaderboard, reachable from the ready and results screens. */
+.game-links {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  max-width: 360px;
+}
+.game-links a {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 8px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--secondary);
+  text-decoration: none;
+  background: rgba(16, 23, 43, 0.94);
+  border: 2px solid var(--surface-elevated);
 }
 .overlay-title {
   margin: 0;
@@ -839,6 +877,22 @@ function onStagePointer(e: PointerEvent) {
   }
   .overlay--soft .overlay-title {
     font-size: 14px;
+  }
+}
+/* Laptops: the keyboard is the main control, so the on-screen buttons give their height to the Ready screen. */
+@media (min-width: 720px) and (max-height: 860px) {
+  .overlay--soft {
+    padding-top: 10px;
+    gap: 8px;
+  }
+  .overlay--soft .overlay-title {
+    display: none;
+  }
+  .overlay--soft .overlay-text {
+    font-size: 0.75rem;
+  }
+  .chop-btn {
+    min-height: 56px;
   }
 }
 /* Very short screens (landscape phones): smaller buttons so the tree stays visible. */

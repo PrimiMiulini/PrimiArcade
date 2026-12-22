@@ -37,6 +37,10 @@ const rewardText = (a: (typeof ACHIEVEMENTS)[number]) =>
 
 <template>
   <section class="page">
+    <nav class="crumbs" aria-label="Woodcutter">
+      <RouterLink to="/play/woodcutter">◀ Woodcutter</RouterLink>
+      <RouterLink to="/woodcutter/shop">Shop ▶</RouterLink>
+    </nav>
     <h1 class="page-title">Codex</h1>
     <p class="intro">Everything you have met in Woodcutter's Forgotten Woods.</p>
 
@@ -124,6 +128,20 @@ const rewardText = (a: (typeof ACHIEVEMENTS)[number]) =>
 </template>
 
 <style scoped>
+.crumbs {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--secondary);
+  text-decoration: none;
+}
 .page {
   max-width: 720px;
   margin: 0 auto;

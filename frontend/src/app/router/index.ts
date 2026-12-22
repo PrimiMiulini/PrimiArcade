@@ -17,8 +17,11 @@ export const router = createRouter({
       component: () => import('@/views/TowerUpView.vue'),
       meta: { title: 'Tower Up', fullscreen: true },
     },
-    { path: '/shop', name: 'shop', component: () => import('@/views/ShopView.vue'), meta: { title: 'Shop' } },
-    { path: '/codex', name: 'codex', component: () => import('@/views/CodexView.vue'), meta: { title: 'Codex' } },
+    // Shop and Codex belong to Woodcutter; the short paths keep old links working.
+    { path: '/woodcutter/shop', name: 'shop', component: () => import('@/views/ShopView.vue'), meta: { title: 'Woodcutter Shop' } },
+    { path: '/woodcutter/codex', name: 'codex', component: () => import('@/views/CodexView.vue'), meta: { title: 'Woodcutter Codex' } },
+    { path: '/shop', redirect: '/woodcutter/shop' },
+    { path: '/codex', redirect: '/woodcutter/codex' },
     { path: '/leaderboard', name: 'leaderboard', component: () => import('@/views/LeaderboardView.vue'), meta: { title: 'Leaderboard' } },
     { path: '/profile', name: 'profile', component: () => import('@/views/ProfileView.vue'), meta: { title: 'Profile' } },
     { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: 'Settings' } },

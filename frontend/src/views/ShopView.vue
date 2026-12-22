@@ -52,6 +52,10 @@ const effects = (list: readonly Parameters<typeof describeEffect>[0][]) => list.
 
 <template>
   <section class="page">
+    <nav class="crumbs" aria-label="Woodcutter">
+      <RouterLink to="/play/woodcutter">◀ Woodcutter</RouterLink>
+      <RouterLink to="/woodcutter/codex">Codex ▶</RouterLink>
+    </nav>
     <div class="head">
       <h1 class="page-title">Shop</h1>
       <WalletBar />
@@ -122,6 +126,20 @@ const effects = (list: readonly Parameters<typeof describeEffect>[0][]) => list.
 </template>
 
 <style scoped>
+.crumbs {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.crumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--secondary);
+  text-decoration: none;
+}
 .page {
   max-width: 720px;
   margin: 0 auto;

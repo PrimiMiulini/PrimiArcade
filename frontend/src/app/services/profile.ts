@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue'
+import { account } from './account'
 import { isRecord, readJson, writeJson } from './storage'
 
 export const NAME_MAX_LENGTH = 16
@@ -22,6 +23,7 @@ export const profile = reactive<GuestProfile>(parseProfile(readJson(PROFILE_KEY)
 
 watch(profile, (value) => writeJson(PROFILE_KEY, { ...value }), { deep: true })
 
+/** Signed in: the account's name, the same one the leaderboard shows. Otherwise this device's name, or "Guest". */
 export function playerLabel(): string {
-  return profile.displayName || 'Guest'
+  return account.user?.displayName || profile.displayName || 'Guest'
 }

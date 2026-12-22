@@ -52,7 +52,7 @@ const effects = (list: readonly Parameters<typeof describeEffect>[0][]) => list.
         <li><b>Active · {{ char.active.name }}</b> {{ effects(char.active.effects) }} ({{ char.active.cooldownMs / 1000 }}s cooldown)</li>
         <li><b>Ultimate · {{ char.ultimate.name }}</b> {{ effects(char.ultimate.effects) }} (charges in {{ char.ultimate.chargeChops }} chops)</li>
       </ul>
-      <p v-if="!owned" class="locked-note">Locked · <RouterLink to="/shop">buy in the Shop</RouterLink> for {{ char.priceSoul }} Soul</p>
+      <p v-if="!owned" class="locked-note">Locked · <RouterLink to="/woodcutter/shop">buy in the Shop</RouterLink> for {{ char.priceSoul }} Soul</p>
       <p v-else class="mastery">Mastery level {{ masteryLevel(progress.mastery[char.id] ?? 0) }}<template v-if="nextMasteryAt(progress.mastery[char.id] ?? 0) !== null"> · {{ progress.mastery[char.id] ?? 0 }}/{{ nextMasteryAt(progress.mastery[char.id] ?? 0) }} chops</template></p>
     </div>
   </div>
