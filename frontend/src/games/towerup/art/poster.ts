@@ -1,5 +1,5 @@
 import type { Ctx } from '@/games/shared/pixel'
-import { worldForFloors } from '../config'
+import { FLOORS_PER_WORLD, worldForFloors } from '../config'
 import { storey } from './building'
 import { noEffects } from './events'
 import { cameraFor, drawFrame, floorY } from './render'
@@ -21,6 +21,8 @@ export function drawTowerUpPoster(c: Ctx): void {
     world: worldForFloors(FLOORS),
     previousWorld: null,
     blend: 1,
+    progress: FLOORS / FLOORS_PER_WORLD,
+    previousProgress: 1,
     actors: [
       { kind: 'bird', x: 46, y: 176, dir: 1, t: 0 },
       { kind: 'bird', x: 66, y: 164, dir: 1, t: 0.2 },
@@ -32,7 +34,6 @@ export function drawTowerUpPoster(c: Ctx): void {
     hookY: y - 42,
     cargo: { x: 92, width: WIDTH, y, attached: true, picture: storey(FLOORS, WIDTH) },
     sway: 0,
-    peak: FLOORS,
     lean: 0,
     leanHeight: FLOORS,
     effects: noEffects(),

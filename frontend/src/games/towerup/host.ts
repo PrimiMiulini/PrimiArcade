@@ -7,7 +7,8 @@ import { storey } from './art/building'
 import { goldStorey, noEffects, type Effects } from './art/events'
 import { cameraFor, drawFrame, floorY, type Debris, type DrawnFloor, type Particle } from './art/render'
 import { FLOOR_HEIGHT, H, W } from './art/size'
-import { BALANCE, EVENTS, eventName, THREATS, WORLDS, worldForFloors, type TowerBlessing } from './config'
+import { warmUp } from './art/warmup'
+import { BALANCE, EVENTS, eventName, FLOORS_PER_WORLD, THREATS, WORLDS, worldForFloors, type TowerBlessing } from './config'
 import { TowerRun, type Floor, type LandResult, type RunNews, type TowerEvent } from './core/run'
 import { recordTowerRun, type TowerRunSummary } from './records'
 
@@ -48,6 +49,8 @@ const GRAVITY = 1500
 /** How far above the tower the floor hangs, and the hook above the floor. */
 const HANG_GAP = 62
 const SLING = 42
+/** The hook can't go higher than this, or it would stick out above the crane. */
+const HOOK_TOP = 68
 const WORLD_BLEND_S = 1.3
 /** Longest step the game simulates at once, so a slow frame can't skip a landing. */
 const MAX_STEP_S = 0.035
@@ -56,6 +59,13 @@ const DROP_SPEED = 60
 const FLOAT_SPEED = 34
 /** How long stolen floors take to reach the saucer. */
 const STEAL_S = 0.9
+/** Sharpest picture: more screen pixels per game pixel than this costs time and shows nothing. */
+const MAX_SCALE = 3
+/** Slower than this on average (about 45 frames per second) and the picture gets coarser. */
+const SLOW_FRAME_MS = 22
+/** Or this much work per frame, which leaves too little room for slower moments. */
+const HEAVY_WORK_MS = 4
+const FRAMES_TO_JUDGE = 40
 
 type LiveDebris = Debris & { vx: number; vy: number; spin: number }
 type StolenFloor = DrawnFloor & { y: number; scale: number; age: number; from: { x: number; y: number }; to: { x: number; y: number } }
@@ -63,6 +73,7 @@ type LiveParticle = Particle & { vx: number; vy: number }
 
 /** Connects the Vue page, the rules (core/run.ts) and the canvas drawing. */
 export class TowerUpHost {
+  private readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   private readonly cb: TowerCallbacks
   private run!: TowerRun
@@ -89,12 +100,25 @@ export class TowerUpHost {
   private playedMs = 0
   private lastFrame = 0
   private raf = 0
+  /** Backdrop position in this world and the previous one, following the tower smoothly. */
+  private progress = 0
+  private previousProgress = 1
+  /** Screen pixels per game pixel, and how far it was lowered for a slow device. */
+  private scale = 1
+  private coarser = 0
+  private slowMs = 0
+  private workMs = 0
+  private judged = 0
+  private frame = 0
+  private readonly resized: ResizeObserver | null
 
   constructor(canvas: HTMLCanvasElement, callbacks: TowerCallbacks) {
-    canvas.width = W
-    canvas.height = H
-    this.ctx = canvas.getContext('2d')!
+    this.canvas = canvas
+    this.ctx = canvas.getContext('2d', { alpha: false })!
     this.cb = callbacks
+    this.fit()
+    this.resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.fit())
+    this.resized?.observe(canvas)
     this.reset()
     this.raf = requestAnimationFrame((now) => {
       this.lastFrame = now
@@ -104,7 +128,40 @@ export class TowerUpHost {
 
   destroy(): void {
     cancelAnimationFrame(this.raf)
+    this.resized?.disconnect()
     stopMusic()
+  }
+
+  /** Gives the canvas as many pixels as it covers on screen, or a whole fraction of that. */
+  private fit(): void {
+    const { canvas } = this
+    const full = (canvas.clientWidth * (window.devicePixelRatio || 1)) / W || 1
+    const scale = full / (Math.ceil(full / MAX_SCALE) + this.coarser)
+    // Close to one to one, extra pixels would only blur the art.
+    this.scale = scale < 1.2 ? 1 : scale
+    const width = Math.round(W * this.scale)
+    const height = Math.round(H * this.scale)
+    if (canvas.width === width && canvas.height === height) return
+    canvas.width = width
+    canvas.height = height
+    // Resizing resets the canvas, so this has to be set again.
+    this.ctx.imageSmoothingEnabled = false
+  }
+
+  /** Keeps the game fluent on slow devices by drawing fewer pixels. */
+  private judgeSpeed(ms: number, work: number): void {
+    // A long gap is a hidden tab or a one-off, not a slow device.
+    if (ms > 200 || this.scale <= 1) return
+    this.slowMs += ms
+    this.workMs += work
+    if (++this.judged < FRAMES_TO_JUDGE) return
+    if (this.slowMs / this.judged > SLOW_FRAME_MS || this.workMs / this.judged > HEAVY_WORK_MS) {
+      this.coarser++
+      this.fit()
+    }
+    this.slowMs = 0
+    this.workMs = 0
+    this.judged = 0
   }
 
   /** The one action of the game. The first tap starts the run and drops the first floor. */
@@ -178,6 +235,8 @@ export class TowerUpHost {
     this.blend = 1
     this.sway = 0
     this.leanHeight = 1
+    this.progress = 0
+    this.previousProgress = 1
     this.effects = noEffects()
     this.thief = null
     this.stolen = []
@@ -207,15 +266,34 @@ export class TowerUpHost {
   private placeCargo(): void {
     if (!this.cargo?.attached) return
     this.cargo.x = this.run.craneX - this.cargo.width / 2
-    this.cargo.y = floorY(this.floors.length, this.camera) - HANG_GAP
-    this.hookY = this.cargo.y - SLING
+    this.hookY = this.hookFor(this.floors.length)
+    this.cargo.y = this.hookY + SLING
+  }
+
+  /** Hook height for hanging a floor above storey `index`. A double floor needs one storey more. */
+  private hookFor(index: number): number {
+    return Math.max(HOOK_TOP + (this.cargo?.upper ? FLOOR_HEIGHT : 0), floorY(index, this.camera) - HANG_GAP - SLING)
+  }
+
+  /** While a floor falls, the empty hook winds up to where the next one will hang. */
+  private raiseHook(dt: number): void {
+    const target = this.hookFor(this.floors.length + (this.cargo?.upper ? 2 : 1))
+    this.hookY += (target - this.hookY) * Math.min(1, dt * 14)
   }
 
   private loop(now: number): void {
-    const dt = Math.min(MAX_STEP_S, Math.max(0, (now - this.lastFrame) / 1000))
+    const elapsed = now - this.lastFrame
+    const dt = Math.min(MAX_STEP_S, Math.max(0, elapsed / 1000))
     this.lastFrame = now
+    this.frame++
+    // Draw what comes later while nothing is falling: everything on the ready screen, only the next world during play.
+    if (this.phase === 'ready') {
+      if (this.frame % 2 === 0) warmUp()
+    } else if (this.frame % 12 === 0 && this.cargo?.attached !== false) warmUp(this.world + 1)
+    const start = performance.now()
     if (this.phase !== 'paused') this.step(dt)
     this.render()
+    this.judgeSpeed(elapsed, performance.now() - start)
     this.raf = requestAnimationFrame((t) => this.loop(t))
   }
 
@@ -234,9 +312,15 @@ export class TowerUpHost {
     }
     this.updateEffects(dt)
     this.leanHeight += (this.floors.length - 1 - this.leanHeight) * Math.min(1, dt * 6)
-    this.camera += (cameraFor(this.floors.length) - this.camera) * Math.min(1, dt * 6)
+    // Two floors at once is a long way up, so the camera already leaves while they fall.
+    const coming = this.cargo?.upper && !this.cargo.attached ? 2 : 0
+    this.camera += (cameraFor(this.floors.length + coming) - this.camera) * Math.min(1, dt * 6)
+    const climbed = (this.run.peak % FLOORS_PER_WORLD) / FLOORS_PER_WORLD
+    this.progress += (climbed - this.progress) * Math.min(1, dt * 4)
+    this.previousProgress += (1 - this.previousProgress) * Math.min(1, dt * 4)
     this.placeCargo()
     if (this.cargo && !this.cargo.attached) {
+      this.raiseHook(dt)
       if (this.cargo.floating) this.cargo.x = this.run.craneX - this.cargo.width / 2
       else this.cargo.speed += GRAVITY * dt
       this.cargo.y += this.cargo.speed * dt
@@ -385,6 +469,8 @@ export class TowerUpHost {
     const world = worldForFloors(this.run.peak)
     if (world !== this.world) {
       this.previousWorld = this.world
+      this.previousProgress = this.progress
+      this.progress = 0
       this.world = world
       this.blend = this.cb.reducedMotion() ? 1 : 0
       playSfx('stage')
@@ -433,13 +519,16 @@ export class TowerUpHost {
   }
 
   private render(): void {
-    drawFrame(this.ctx, {
+    this.ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0)
+    const frame = {
       t: this.time,
       floors: this.floors,
       camera: this.camera,
       world: this.world,
       previousWorld: this.previousWorld,
       blend: this.blend,
+      progress: this.progress,
+      previousProgress: this.previousProgress,
       actors: this.ambient.actors,
       debris: this.debris,
       particles: this.particles,
@@ -447,14 +536,14 @@ export class TowerUpHost {
       hookY: this.hookY,
       cargo: this.cargo,
       sway: this.sway,
-      peak: this.run.peak,
       lean: this.run.topOffset,
       leanHeight: this.leanHeight,
       effects: this.effects,
       thief: this.thief,
       stolen: this.stolen,
       shake: !this.cb.reducedMotion(),
-    })
+    }
+    drawFrame(this.ctx, frame, this.scale)
   }
 }
 

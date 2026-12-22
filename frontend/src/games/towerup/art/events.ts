@@ -1,6 +1,6 @@
 import { box, disc, layer, lcg, makeCanvas, poly, type Ctx } from '@/games/shared/pixel'
 import { cloud } from './props'
-import { FLOOR_HEIGHT, H, W } from './size'
+import { FLOOR_HEIGHT, H, snap, W } from './size'
 
 /** Everything the events put on top of the normal picture. Strengths go from 0 to 1. */
 export interface Effects {
@@ -14,6 +14,12 @@ export interface Effects {
 
 export const noEffects = (): Effects => ({ wind: 0, quake: 0, blackout: 0, fog: 0, rush: 0, zeroGravity: 0 })
 
+/** A small moving block, placed on real screen pixels. */
+function bar(c: Ctx, color: string, x: number, y: number, w: number, h: number): void {
+  c.fillStyle = color
+  c.fillRect(snap(x), snap(y), w, h)
+}
+
 export function drawWind(c: Ctx, strength: number, t: number, space: boolean): void {
   const colors = space ? ['#ffb347', '#ff7a5c', '#fff0b0'] : ['#ffffff', '#e8f6ff', '#ffffff']
   for (let i = 0; i < 26; i++) {
@@ -22,9 +28,9 @@ export function drawWind(c: Ctx, strength: number, t: number, space: boolean): v
     const x = ((i * 97 + t * speed) % (W + 120)) - 60
     const y = 78 + ((i * 61) % 300) + Math.sin(t * 3 + i) * 4
     c.globalAlpha = strength * (0.35 + ((i * 7) % 5) * 0.1)
-    box(c, colors[i % 3]!, Math.round(x), Math.round(y), length, i % 4 ? 1 : 2)
+    bar(c, colors[i % 3]!, snap(x), snap(y), length, i % 4 ? 1 : 2)
     // Leaves on Earth, sparks in space.
-    if (i % 4 === 0) box(c, space ? '#fff0b0' : i % 8 ? '#6fbf4a' : '#f2a24b', Math.round(x + length + 5), Math.round(y + Math.sin(t * 9 + i) * 5), 3, 3)
+    if (i % 4 === 0) bar(c, space ? '#fff0b0' : i % 8 ? '#6fbf4a' : '#f2a24b', snap(x + length + 5), snap(y + Math.sin(t * 9 + i) * 5), 3, 3)
   }
   c.globalAlpha = 1
 }
@@ -36,13 +42,13 @@ export function drawQuake(c: Ctx, strength: number, t: number, meteors: boolean)
     const fall = (t * (meteors ? 260 : 190) + i * 71) % (H + 60)
     const x = (i * 59 + (meteors ? fall * 0.5 : 0)) % W
     if (meteors) {
-      box(c, '#ff7a3c', x - 6, fall - 40, 2, 10)
-      box(c, '#ffb347', x - 3, fall - 33, 3, 8)
+      bar(c, '#ff7a3c', x - 6, fall - 40, 2, 10)
+      bar(c, '#ffb347', x - 3, fall - 33, 3, 8)
       disc(c, '#8a5a48', x, fall - 24, 4)
       disc(c, '#ffdf8a', x - 1, fall - 25, 2)
     } else {
-      box(c, '#5d5148', x, fall - 30, 4, 4)
-      box(c, '#a3927f', x, fall - 30, 3, 2)
+      bar(c, '#5d5148', x, fall - 30, 4, 4)
+      bar(c, '#a3927f', x, fall - 30, 3, 2)
     }
   }
   c.globalAlpha = 1
@@ -82,16 +88,17 @@ export function drawBlackout(c: Ctx, strength: number, lampX: number, lampY: num
     const count = Math.max(1, Math.floor(f.width / 18))
     for (let i = 0; i < count; i++) {
       if ((i * 7 + Math.round(f.width)) % 3 === 2) continue
-      const x = Math.round(f.x + (f.width * (i + 0.5)) / count - 3)
-      box(c, '#7a5a20', x - 1, Math.round(f.y) + 8, 9, 11)
-      box(c, '#ffd873', x, Math.round(f.y) + 9, 7, 9)
+      const x = f.x + (f.width * (i + 0.5)) / count - 3
+      bar(c, '#7a5a20', x - 1, f.y + 8, 9, 11)
+      bar(c, '#ffd873', x, f.y + 9, 7, 9)
     }
   }
   c.globalAlpha = 1
 }
 
 const banks: Record<string, HTMLCanvasElement> = {}
-function fogBank(space: boolean): HTMLCanvasElement {
+/** Exported so it can be drawn ahead of time. */
+export function fogBank(space: boolean): HTMLCanvasElement {
   return (banks[String(space)] ??= layer(W * 2, 170, (g) => {
     const colors: [string, string, string] = space ? ['#5b3a8f', '#8a5ac0', '#b58ae0'] : ['#b9c6d8', '#d5dfea', '#eef3f8']
     const r = lcg(8)
@@ -106,7 +113,7 @@ export function drawFog(c: Ctx, strength: number, t: number, towerTop: number, s
   const bank = fogBank(space)
   const thin = Math.max(0, Math.sin(t * 1.1)) ** 6
   c.globalAlpha = strength * (0.97 - thin * 0.45)
-  c.drawImage(bank, -Math.round((t * 14) % W), Math.round(towerTop - 22))
+  c.drawImage(bank, -snap((t * 14) % W), snap(towerTop - 22))
   c.globalAlpha = 1
 }
 
@@ -116,12 +123,12 @@ export function drawRush(c: Ctx, strength: number, t: number): void {
   c.globalAlpha = strength * 0.5
   for (let i = 0; i < 14; i++) {
     const x = i % 2 ? (i * 11) % 44 : W - ((i * 13) % 44)
-    box(c, '#fff3b0', x, ((i * 67 + t * 620) % (H + 80)) - 70, 2, 46)
+    bar(c, '#fff3b0', x, ((i * 67 + t * 620) % (H + 80)) - 70, 2, 46)
   }
   c.globalAlpha = strength
   for (let i = 0; i < 34; i++) {
     const x = (i * 61 + Math.sin(t * 3 + i) * 10 + W) % W
-    box(c, colors[i % 5]!, Math.round(x), Math.round((i * 47 + t * (70 + (i % 5) * 18)) % H), 3, i % 2 ? 2 : 4)
+    bar(c, colors[i % 5]!, snap(x), snap((i * 47 + t * (70 + (i % 5) * 18)) % H), 3, i % 2 ? 2 : 4)
   }
   c.globalAlpha = 1
 }

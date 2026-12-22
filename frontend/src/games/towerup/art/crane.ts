@@ -1,5 +1,5 @@
 import { box, disc, layer, line, poly, type Ctx } from '@/games/shared/pixel'
-import { W } from './size'
+import { snap, W } from './size'
 /* Crane */
 const JIB = layer(W + 20, 18, (g) => {
   box(g, '#4a3a2f', 0, 1, W + 20, 4)
@@ -55,6 +55,8 @@ export const drawJib = (c: Ctx) => c.drawImage(JIB, -10, JY)
 
 /** Draws the trolley and hook, and the slings when a floor hangs from it. */
 export function drawCrane(c: Ctx, tx: number, hy: number, cur: { x: number; y: number; width: number } | null): void {
+  tx = snap(tx)
+  hy = snap(hy)
   line(c, '#2f2838', 1.3, [
     [tx - 5, JY + 20],
     [tx - 3, hy],
@@ -78,11 +80,13 @@ export function drawCrane(c: Ctx, tx: number, hy: number, cur: { x: number; y: n
       ])
     }
   }
-  c.drawImage(TROL, Math.round(tx - 13), JY + 11)
-  c.drawImage(HOOK, Math.round(tx - 10), Math.round(hy - 1))
+  c.drawImage(TROL, tx - 13, JY + 11)
+  c.drawImage(HOOK, tx - 10, hy - 1)
   if (cur)
     for (const x of [cur.x + 2, cur.x + cur.width - 6]) {
-      box(c, '#3a2c42', x, cur.y - 2, 5, 4)
-      box(c, '#ffc23a', x + 1, cur.y - 1, 3, 2)
+      c.fillStyle = '#3a2c42'
+      c.fillRect(snap(x), snap(cur.y) - 2, 5, 4)
+      c.fillStyle = '#ffc23a'
+      c.fillRect(snap(x) + 1, snap(cur.y) - 1, 3, 2)
     }
 }

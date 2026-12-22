@@ -1,5 +1,5 @@
 import { box, disc, layer, line, poly, TAU, type Ctx } from '@/games/shared/pixel'
-import { W } from './size'
+import { snap, W } from './size'
 export type ActorKind = 'bird' | 'blue' | 'butterfly' | 'balloon' | 'plane' | 'heli' | 'sat' | 'ufo' | 'astro' | 'car' | 'alien'
 /** Something passing by in the background. */
 export interface Actor {
@@ -326,8 +326,8 @@ export function drawActor(c: Ctx, a: Actor): void {
   if (a.kind === 'alien') {
     const i = AL[a.species ?? 0]![a.shock ? 1 : 0]!
     const j = a.shock && a.shock < 1.1 ? (f(30) % 2 ? 1 : -1) : 0
-    c.drawImage(i, Math.round(a.x - 28 + j), Math.round(y - 31))
-    if (a.shock && a.shock < 1.3) c.drawImage(BANG, Math.round(a.x + (a.x < W / 2 ? 14 : -30)), Math.round(y - 46))
+    c.drawImage(i, snap(a.x - 28 + j), snap(y - 31))
+    if (a.shock && a.shock < 1.3) c.drawImage(BANG, snap(a.x + (a.x < W / 2 ? 14 : -30)), snap(y - 46))
     return
   }
   const S = SPR[a.kind],
@@ -344,7 +344,7 @@ export function drawActor(c: Ctx, a: Actor): void {
     c.globalAlpha = 1
   }
   c.save()
-  c.translate(Math.round(a.x), Math.round(y))
+  c.translate(snap(a.x), snap(y))
   if (a.dir < 0) c.scale(-1, 1)
   c.drawImage(i, -(i.width >> 1), -(i.height >> 1))
   c.restore()
