@@ -53,7 +53,7 @@ export const PLAYER_IDLE = [
 ]
 
 /** Woodcutter facing right, mid-swing with the axe level. 16x20. */
-const PLAYER_CHOP = [
+export const PLAYER_CHOP = [
   '.....kkkkk......',
   '....kgggggk.....',
   '...kgggggGGk....',

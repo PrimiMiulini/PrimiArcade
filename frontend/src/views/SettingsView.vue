@@ -4,12 +4,14 @@ import PixelButton from '@/components/PixelButton.vue'
 import { resetSettings, settings } from '@/app/services/settings'
 import { resetProgress } from '@/games/woodcutter/progress'
 import { resetRecords } from '@/games/woodcutter/records'
+import { resetTowerRecords } from '@/games/towerup/records'
 
 const confirmingReset = ref(false)
 const resetDone = ref(false)
 
 function resetGameData() {
   resetRecords()
+  resetTowerRecords()
   resetProgress()
   confirmingReset.value = false
   resetDone.value = true
@@ -37,7 +39,7 @@ function resetGameData() {
         <input v-model="settings.muted" type="checkbox" />
         <span>Mute all sound</span>
       </label>
-      <p class="note">Music plays while you chop; sound effects play on chops, skills and rewards.</p>
+      <p class="note">Music and sound effects play during a run.</p>
     </fieldset>
 
     <fieldset class="group">
@@ -62,7 +64,7 @@ function resetGameData() {
         <p v-if="resetDone" class="note" role="status">Game progress was reset.</p>
       </template>
       <div v-else class="confirm" role="alertdialog" aria-label="Confirm reset">
-        <p>This deletes all Woodcutter records and progress on this device. It can't be undone.</p>
+        <p>This deletes the records and progress of every game on this device. It can't be undone.</p>
         <div class="confirm-actions">
           <PixelButton variant="danger" @click="resetGameData">Yes, reset everything</PixelButton>
           <PixelButton variant="ghost" @click="confirmingReset = false">Cancel</PixelButton>

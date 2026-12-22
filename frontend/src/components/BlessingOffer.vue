@@ -3,7 +3,7 @@
 import { onMounted, ref } from 'vue'
 import type { OfferCard } from '@/games/woodcutter/host'
 
-const props = defineProps<{ cards: OfferCard[]; rerollsLeft: number }>()
+const props = defineProps<{ cards: OfferCard[]; rerollsLeft: number; note?: string }>()
 const emit = defineEmits<{ choose: [id: string]; reroll: [] }>()
 
 /** Ignore taps for a moment so a chop that was already on its way can't pick a card by accident. */
@@ -22,7 +22,7 @@ function reroll() {
 <template>
   <div class="offer" role="dialog" aria-label="Choose a Blessing">
     <p class="title">Choose a Blessing</p>
-    <p class="sub">The clock is paused.</p>
+    <p class="sub">{{ note ?? 'The clock is paused.' }}</p>
     <ol class="cards">
       <li v-for="(card, i) in cards" :key="card.id">
         <button type="button" class="card" :class="`card--${card.rarity}`" :disabled="!armed" @click="choose(card.id)">
@@ -72,6 +72,7 @@ function reroll() {
   gap: 8px;
 }
 .card {
+  font-family: var(--font-body);
   --rc: var(--muted);
   position: relative;
   display: grid;

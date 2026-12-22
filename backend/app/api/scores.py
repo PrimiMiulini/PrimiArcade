@@ -1,6 +1,7 @@
-"""Run tickets, score submission and the Woodcutter leaderboard."""
+"""Run tickets, score submission and leaderboards for every game."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 
 from flask import g, jsonify, request
@@ -12,7 +13,10 @@ from ..errors import ApiError
 from ..extensions import db, limiter
 from ..models import Game, GameRun, GameScore, PlayerStatistics, User, iso, utcnow
 from ..validation import fail, int_field, json_body, str_field
+from ..towerup_rules import MAX_FLOORS, TowerClaim, world_for_floors
+from ..towerup_rules import check_plausible as check_tower
 from ..woodcutter_rules import (
+    CLOCK_SLACK_MS,
     CHARACTER_IDS,
     END_REASONS,
     MAX_CHOPS,
@@ -24,28 +28,11 @@ from ..woodcutter_rules import (
 )
 from . import api_bp
 
-GAME_SLUG = "woodcutter"
+WOODCUTTER = "woodcutter"
+TOWER_UP = "tower-up"
 
 
-def woodcutter() -> Game:
-    game = db.session.execute(db.select(Game).filter_by(slug=GAME_SLUG, is_active=True)).scalar_one_or_none()
-    if game is None:
-        raise ApiError(503, "not_ready", "The game catalogue is empty. Run `flask --app wsgi seed`.")
-    return game
-
-
-@api_bp.post("/games/woodcutter/runs")
-@login_required
-@limiter.limit("30 per minute")
-def start_run():
-    run = GameRun(user_id=g.user.id, game_id=woodcutter().id)
-    db.session.add(run)
-    db.session.commit()
-    return jsonify({"runId": run.public_id, "startedAt": iso(run.started_at)}), 201
-
-
-def _claim_from(body: dict) -> ScoreClaim:
-    errors: dict[str, str] = {}
+def _woodcutter_score(body: dict, errors: dict[str, str]) -> tuple[dict, Callable[[int], list[str]]]:
     claim = ScoreClaim(
         score=int_field(body, "score", 0, MAX_SCORE, errors),
         chops=int_field(body, "chops", 0, MAX_CHOPS, errors),
@@ -55,14 +42,58 @@ def _claim_from(body: dict) -> ScoreClaim:
         character_id=str_field(body, "characterId", CHARACTER_IDS, errors),
         end_reason=str_field(body, "endReason", END_REASONS, errors),
     )
-    fail(errors)
-    return claim
+    return vars(claim), lambda elapsed_ms: check_plausible(claim, elapsed_ms)
 
 
-def _same(score: GameScore, claim: ScoreClaim) -> bool:
-    return (score.score, score.chops, score.max_combo, score.stage, score.duration_ms, score.character_id, score.end_reason) == (
-        claim.score, claim.chops, claim.max_combo, claim.stage, claim.duration_ms, claim.character_id, claim.end_reason,
+def _tower_score(body: dict, errors: dict[str, str]) -> tuple[dict, Callable[[int], list[str]]]:
+    claim = TowerClaim(
+        floors=int_field(body, "floors", 1, MAX_FLOORS, errors),
+        drops=int_field(body, "drops", 1, MAX_FLOORS, errors),
+        max_combo=int_field(body, "maxCombo", 0, MAX_FLOORS, errors),
+        duration_ms=int_field(body, "durationMs", 0, MAX_DURATION_MS, errors),
     )
+    # Same table for every game: `chops` holds the player's actions, `stage` how far they got.
+    row = {
+        "score": claim.floors,
+        "chops": claim.drops,
+        "max_combo": claim.max_combo,
+        "stage": world_for_floors(claim.floors),
+        "duration_ms": claim.duration_ms,
+        "character_id": "-",
+        "end_reason": "miss",
+    }
+    return row, lambda elapsed_ms: check_tower(claim, elapsed_ms, CLOCK_SLACK_MS)
+
+
+# How each game turns a request body into a game_scores row and a plausibility check.
+SCORE_READERS = {WOODCUTTER: _woodcutter_score, TOWER_UP: _tower_score}
+
+
+def active_game(slug: str) -> Game:
+    if slug not in SCORE_READERS:
+        raise ApiError(404, "unknown_game", "That game doesn't exist.")
+    game = db.session.execute(db.select(Game).filter_by(slug=slug, is_active=True)).scalar_one_or_none()
+    if game is None:
+        raise ApiError(503, "not_ready", "The game catalogue is out of date. Run `flask --app wsgi seed`.")
+    return game
+
+
+def woodcutter() -> Game:
+    return active_game(WOODCUTTER)
+
+
+@api_bp.post("/games/<slug>/runs")
+@login_required
+@limiter.limit("30 per minute")
+def start_run(slug: str):
+    run = GameRun(user_id=g.user.id, game_id=active_game(slug).id)
+    db.session.add(run)
+    db.session.commit()
+    return jsonify({"runId": run.public_id, "startedAt": iso(run.started_at)}), 201
+
+
+def _same(score: GameScore, row: dict) -> bool:
+    return all(getattr(score, column) == value for column, value in row.items())
 
 
 def _rank(game_id: int, best: int) -> int:
@@ -102,19 +133,30 @@ def submit_score():
     run_id = body.get("runId")
     if not isinstance(run_id, str) or len(run_id) != 36:
         raise ApiError(422, "invalid", "Some fields are not valid.", {"runId": "Missing run ticket."})
-    claim = _claim_from(body)
+    # The ticket says which game this is, and with that how to read the body.
+    slug = db.session.execute(
+        db.select(Game.slug).join(GameRun, GameRun.game_id == Game.id).where(GameRun.public_id == run_id, GameRun.user_id == g.user.id)
+    ).scalar_one_or_none()
+    if slug is None:
+        raise ApiError(404, "run_not_found", "That run ticket doesn't exist.")
+    errors: dict[str, str] = {}
+    row, problems_after = SCORE_READERS[slug](body, errors)
+    fail(errors)
 
-    # Lock the ticket so two copies of the same request can't both be counted.
+    # Lock the ticket so two copies of the same request can't both be counted. End the
+    # transaction first: MySQL would otherwise keep reading from the snapshot taken above.
+    user_id = g.user.id
+    db.session.commit()
     run = db.session.execute(db.select(GameRun).filter_by(public_id=run_id).with_for_update()).scalar_one_or_none()
-    if run is None or run.user_id != g.user.id:
+    if run is None or run.user_id != user_id:
         raise ApiError(404, "run_not_found", "That run ticket doesn't exist.")
 
     if run.submitted_at is not None:
         # A locking read sees rows committed after this transaction began (MySQL's
         # REPEATABLE READ snapshot would hide a copy that committed while we waited).
         existing = db.session.execute(db.select(GameScore).filter_by(run_id=run.id).with_for_update()).scalar_one_or_none()
-        if existing is not None and _same(existing, claim):
-            stats = _stats_for(g.user.id, run.game_id)
+        if existing is not None and _same(existing, row):
+            stats = _stats_for(user_id, run.game_id)
             db.session.commit()
             return jsonify(_result(existing, stats, new_best=False, duplicate=True))
         raise ApiError(409, "run_already_submitted", "This run already has a different score.")
@@ -123,24 +165,13 @@ def submit_score():
     if now - run.started_at > timedelta(hours=RUN_TICKET_TTL_HOURS):
         raise ApiError(410, "run_expired", "This run ticket has expired.")
     elapsed_ms = int((now - run.started_at).total_seconds() * 1000)
-    problems = check_plausible(claim, elapsed_ms)
+    problems = problems_after(elapsed_ms)
     if problems:
         run.submitted_at = now  # a rejected ticket is spent, so it can't be retried with tweaked numbers
         db.session.commit()
         raise ApiError(422, "implausible_score", "The server couldn't verify this run.", {"run": "; ".join(problems)})
 
-    score = GameScore(
-        user_id=g.user.id,
-        game_id=run.game_id,
-        run_id=run.id,
-        score=claim.score,
-        chops=claim.chops,
-        max_combo=claim.max_combo,
-        stage=claim.stage,
-        duration_ms=claim.duration_ms,
-        character_id=claim.character_id,
-        end_reason=claim.end_reason,
-    )
+    score = GameScore(user_id=user_id, game_id=run.game_id, run_id=run.id, **row)
     run.submitted_at = now
     db.session.add(score)
     try:
@@ -149,25 +180,25 @@ def submit_score():
         db.session.rollback()
         raise ApiError(409, "run_already_submitted", "This run was already submitted.")
 
-    stats = _stats_for(g.user.id, run.game_id)
-    new_best = claim.score > stats.best_score
+    stats = _stats_for(user_id, run.game_id)
+    new_best = score.score > stats.best_score
     if new_best:
-        stats.best_score = claim.score
+        stats.best_score = score.score
         stats.best_score_id = score.id
     stats.total_runs += 1
-    stats.total_chops += claim.chops
-    stats.total_playtime_ms += claim.duration_ms
+    stats.total_chops += score.chops
+    stats.total_playtime_ms += score.duration_ms
     db.session.commit()
     return jsonify(_result(score, stats, new_best, duplicate=False)), 201
 
 
-@api_bp.get("/leaderboards/woodcutter")
-def leaderboard():
+@api_bp.get("/leaderboards/<slug>")
+def leaderboard(slug: str):
     try:
         limit = min(50, max(1, int(request.args.get("limit", "20"))))
     except ValueError:
         limit = 20
-    game = woodcutter()
+    game = active_game(slug)
     rows = db.session.execute(
         db.select(PlayerStatistics, User, GameScore)
         .join(User, User.id == PlayerStatistics.user_id)
@@ -194,4 +225,4 @@ def leaderboard():
         mine = db.session.execute(db.select(PlayerStatistics).filter_by(user_id=user.id, game_id=game.id)).scalar_one_or_none()
         if mine is not None and mine.best_score > 0:
             me = {"rank": _rank(game.id, mine.best_score), "score": mine.best_score}
-    return jsonify({"game": GAME_SLUG, "entries": entries, "me": me})
+    return jsonify({"game": slug, "entries": entries, "me": me})

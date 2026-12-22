@@ -56,7 +56,7 @@ const effects = (list: readonly Parameters<typeof describeEffect>[0][]) => list.
       <h1 class="page-title">Shop</h1>
       <WalletBar />
     </div>
-    <p class="intro">Spend Soul on new characters and Relics. Soul comes from score milestones, mastery and achievements.</p>
+    <p class="intro">Spend Soul on new characters and Relics for Woodcutter. Soul comes from score milestones, mastery and achievements in that game.</p>
 
     <div class="tabs" role="tablist">
       <button type="button" role="tab" class="tab" :aria-selected="tab === 'characters'" @click="tab = 'characters'">Characters</button>

@@ -13,7 +13,8 @@ import { type RunOutcome, type RunSnapshot, WoodcutterHost } from '@/games/woodc
 import { loadRecords } from '@/games/woodcutter/records'
 import { getCharacter } from '@/games/woodcutter/config/characters'
 import { formatCount as fmt } from '@/app/services/format'
-import { prepareOnlineRun, submitRun, type SubmitStatus } from '@/games/woodcutter/online'
+import type { SubmitStatus } from '@/app/services/scoreboard'
+import { prepareOnlineRun, submitRun } from '@/games/woodcutter/online'
 
 const router = useRouter()
 const stageEl = ref<HTMLDivElement | null>(null)
@@ -276,7 +277,7 @@ function onStagePointer(e: PointerEvent) {
           <template v-if="online.kind === 'pending'">Sending score…</template>
           <template v-else-if="online.kind === 'saved'">
             Leaderboard rank #{{ online.rank }}<template v-if="online.newBest"> · new online best!</template>
-            · <RouterLink to="/leaderboard">View</RouterLink>
+            · <RouterLink to="/leaderboard?game=woodcutter">View</RouterLink>
           </template>
           <template v-else-if="online.kind === 'guest'">Playing as guest. <RouterLink to="/profile">Sign in</RouterLink> to join the leaderboard.</template>
           <template v-else>{{ online.message }}</template>

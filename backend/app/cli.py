@@ -5,7 +5,10 @@ from flask import Flask
 from .extensions import db
 from .models import Game
 
-GAMES = [{"slug": "woodcutter", "name": "Woodcutter", "is_active": True}]
+GAMES = [
+    {"slug": "woodcutter", "name": "Woodcutter", "is_active": True},
+    {"slug": "tower-up", "name": "Tower Up", "is_active": True},
+]
 
 
 def seed_games() -> None:

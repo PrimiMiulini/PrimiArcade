@@ -80,6 +80,13 @@ class GameRun(db.Model):
 
 
 class GameScore(db.Model):
+    """One accepted run of any game.
+
+    The columns are named after Woodcutter. For Tower Up, `score` is the highest
+    floor, `chops` the floors dropped, `stage` the world reached, and
+    `character_id` is "-".
+    """
+
     __tablename__ = "game_scores"
     __table_args__ = (Index("ix_game_scores_game_score", "game_id", "score"),)
 

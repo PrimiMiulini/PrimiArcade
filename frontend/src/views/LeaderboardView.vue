@@ -1,42 +1,73 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import PixelButton from '@/components/PixelButton.vue'
 import { isSignedIn } from '@/app/services/account'
 import { apiEnabled } from '@/app/services/api'
 import { formatCount } from '@/app/services/format'
+import { describeFailure, fetchLeaderboard, type Leaderboard, type LeaderboardEntry } from '@/app/services/scoreboard'
+import { games } from '@/games/registry'
+import { loadTowerRecords } from '@/games/towerup/records'
 import { getCharacter, isCharacterId } from '@/games/woodcutter/config/characters'
-import { describeFailure, fetchLeaderboard, type Leaderboard } from '@/games/woodcutter/online'
+import { loadRecords } from '@/games/woodcutter/records'
 
 const enabled = apiEnabled()
+const route = useRoute()
+const router = useRouter()
+/** The game is in the address (?game=woodcutter), so a link can open the right board. */
+const game = computed(() => games.find((g) => g.slug === route.query.game) ?? games[0]!)
 const board = ref<Leaderboard | null>(null)
 const error = ref<string | null>(null)
 const loading = ref(false)
 
 async function load() {
   if (!enabled) return
-  loading.value = true
+  const { slug } = game.value
+  board.value = null
   error.value = null
-  const res = await fetchLeaderboard(50)
+  loading.value = true
+  const res = await fetchLeaderboard(slug, 50)
+  // The player may have switched games in the meantime.
+  if (slug !== game.value.slug) return
   loading.value = false
   if (res.ok) board.value = res.data
   else error.value = describeFailure(res)
 }
+watch(game, load, { immediate: true })
 
-onMounted(load)
+const heroName = (id: string | null | undefined) => (id && isCharacterId(id) ? getCharacter(id).name : null)
 
-function heroName(id: string | null) {
-  return id && isCharacterId(id) ? getCharacter(id).name : '-'
+function details(e: LeaderboardEntry): string {
+  const parts = game.value.slug === 'tower-up' ? [e.stage && `World ${e.stage}`] : [heroName(e.characterId), e.stage && `stage ${e.stage}`]
+  return parts.filter(Boolean).join(' · ')
 }
+
+/** This device's best runs, so there is something to beat even without an account. */
+const mine = computed(() => {
+  if (game.value.slug === 'tower-up') {
+    return loadTowerRecords().topRuns.map((r) => ({ score: r.floors, info: `${r.perfects} Perfects · max combo x${r.maxCombo}`, playedAt: r.playedAt }))
+  }
+  return loadRecords()
+    .recentRuns.map((r) => ({ score: r.score, info: [heroName(r.characterId), `stage ${r.stage}`].filter(Boolean).join(' · '), playedAt: r.playedAt }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
+})
+const day = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 
 <template>
   <section class="page">
     <h1 class="page-title">Leaderboard</h1>
-    <p class="intro">Woodcutter · best verified score per player.</p>
+    <div class="tabs" role="group" aria-label="Game">
+      <button v-for="g in games" :key="g.slug" type="button" :aria-pressed="g.slug === game.slug" @click="router.replace({ query: { game: g.slug } })">
+        {{ g.name }}
+      </button>
+    </div>
 
-    <p v-if="!enabled" class="empty">Online features aren't set up in this build, so there is no shared leaderboard. Your best score is on your Profile.</p>
+    <h2 class="section-title">Everyone</h2>
+    <p v-if="!enabled" class="empty">This build runs without a server, so there is no shared board yet. Your own best runs are below.</p>
     <template v-else>
-      <p v-if="loading && !board" class="empty">Loading…</p>
+      <p v-if="loading" class="empty">Loading…</p>
       <div v-if="error" class="error-box">
         <p>{{ error }}</p>
         <PixelButton variant="ghost" @click="load">Try again</PixelButton>
@@ -48,7 +79,7 @@ function heroName(id: string | null) {
             <span class="rank">#{{ e.rank }}</span>
             <span class="name">
               {{ e.displayName }}
-              <small>{{ heroName(e.characterId) }}<template v-if="e.stage"> · stage {{ e.stage }}</template></small>
+              <small>{{ details(e) }}</small>
             </span>
             <span class="score">{{ formatCount(e.score) }}</span>
           </li>
@@ -57,7 +88,20 @@ function heroName(id: string | null) {
         <p v-else-if="!isSignedIn()" class="me"><RouterLink to="/profile">Sign in</RouterLink> to put your scores here.</p>
       </template>
     </template>
-    <PixelButton class="play" to="/play/woodcutter">Play Woodcutter</PixelButton>
+
+    <h2 class="section-title">Your best on this device</h2>
+    <p v-if="mine.length === 0" class="empty">No runs yet.</p>
+    <ol v-else class="board">
+      <li v-for="(r, i) in mine" :key="r.playedAt" :class="{ top: i < 3 }">
+        <span class="rank">#{{ i + 1 }}</span>
+        <span class="name">
+          {{ day(r.playedAt) }}
+          <small>{{ r.info }}</small>
+        </span>
+        <span class="score">{{ formatCount(r.score) }}</span>
+      </li>
+    </ol>
+    <PixelButton class="play" :to="game.route">Play {{ game.name }}</PixelButton>
   </section>
 </template>
 
@@ -70,9 +114,32 @@ function heroName(id: string | null) {
   font-family: var(--font-pixel);
   font-size: 20px;
   color: var(--primary);
-  margin: 0 0 8px;
+  margin: 0 0 16px;
 }
-.intro,
+.section-title {
+  margin: 28px 0 10px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  font-weight: 400;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.tabs button {
+  min-height: 48px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 2px solid var(--surface-elevated);
+  cursor: pointer;
+}
+.tabs button[aria-pressed='true'] {
+  color: var(--primary);
+  border-color: var(--primary);
+}
 .empty,
 .me {
   color: var(--muted);
@@ -83,7 +150,7 @@ function heroName(id: string | null) {
 }
 .board {
   list-style: none;
-  margin: 16px 0;
+  margin: 0 0 12px;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -112,7 +179,7 @@ function heroName(id: string | null) {
 .name small {
   display: block;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 .score {
   font-family: var(--font-pixel);

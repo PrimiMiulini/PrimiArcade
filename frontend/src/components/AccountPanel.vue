@@ -10,7 +10,8 @@ import { account, isSignedIn, login, logout, refreshAccount, register } from '@/
 import { apiRequest } from '@/app/services/api'
 import { formatCount } from '@/app/services/format'
 import { NAME_MAX_LENGTH, profile } from '@/app/services/profile'
-import { applyCloudSave, cloud, describeFailure, fetchCloudSave, uploadCloudSave, type CloudSaveInfo } from '@/games/woodcutter/online'
+import { applyCloudSave, cloud, fetchCloudSave, uploadCloudSave, type CloudSaveInfo } from '@/games/woodcutter/online'
+import { describeFailure } from '@/app/services/scoreboard'
 
 const emit = defineEmits<{ restored: [] }>()
 

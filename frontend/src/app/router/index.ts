@@ -11,6 +11,12 @@ export const router = createRouter({
       component: () => import('@/views/WoodcutterView.vue'),
       meta: { title: 'Woodcutter', fullscreen: true },
     },
+    {
+      path: '/play/tower-up',
+      name: 'tower-up',
+      component: () => import('@/views/TowerUpView.vue'),
+      meta: { title: 'Tower Up', fullscreen: true },
+    },
     { path: '/shop', name: 'shop', component: () => import('@/views/ShopView.vue'), meta: { title: 'Shop' } },
     { path: '/codex', name: 'codex', component: () => import('@/views/CodexView.vue'), meta: { title: 'Codex' } },
     { path: '/leaderboard', name: 'leaderboard', component: () => import('@/views/LeaderboardView.vue'), meta: { title: 'Leaderboard' } },

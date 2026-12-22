@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiRequest } from '../api'
 import { account, isSignedIn, login, logout } from '../account'
+import { prepareTowerRun, submitTowerRun } from '@/games/towerup/online'
 import { prepareOnlineRun, submitRun } from '@/games/woodcutter/online'
 import type { RunSummary } from '@/games/woodcutter/records'
 
@@ -84,6 +85,18 @@ describe('score submission', () => {
     expect(await submitRun(run, 'luna')).toEqual({ kind: 'saved', rank: 3, personalBest: 150, newBest: true })
     const sent = JSON.parse(fetchMock.mock.calls[1]![1].body as string)
     expect(sent).toEqual({ runId: 'r'.repeat(36), score: 150, chops: 60, maxCombo: 40, stage: 3, durationMs: 30_000, characterId: 'luna', endReason: 'branch' })
+  })
+
+  it('sends a Tower Up run with a Tower Up ticket', async () => {
+    account.token = 'tok'
+    account.user = { id: 1, username: 'p', displayName: 'P' }
+    fetchMock.mockReturnValueOnce(reply(201, { runId: 't'.repeat(36) }))
+    prepareTowerRun()
+    fetchMock.mockReturnValueOnce(reply(201, { accepted: true, rank: 1, personalBest: 42, newBest: true }))
+    const summary = { floors: 42, perfects: 20, maxCombo: 9, durationMs: 90_000, playedAt: run.playedAt }
+    expect((await submitTowerRun(summary, 44)).kind).toBe('saved')
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${API}/games/tower-up/runs`)
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ runId: 't'.repeat(36), floors: 42, drops: 44, maxCombo: 9, durationMs: 90_000 })
   })
 
   it('keeps the run local when no ticket could be had', async () => {

@@ -8,6 +8,7 @@ import StatTile from '@/components/StatTile.vue'
 import { formatCount, formatDuration } from '@/app/services/format'
 import { NAME_MAX_LENGTH, playerLabel, profile, sanitizeName } from '@/app/services/profile'
 import { loadRecords } from '@/games/woodcutter/records'
+import { loadTowerRecords } from '@/games/towerup/records'
 import WalletBar from '@/components/WalletBar.vue'
 import { ACHIEVEMENTS } from '@/games/woodcutter/config/achievements'
 import { CHARACTERS } from '@/games/woodcutter/config/characters'
@@ -15,6 +16,7 @@ import { RELICS } from '@/games/woodcutter/config/relics'
 import { progress } from '@/games/woodcutter/progress'
 
 const records = ref(loadRecords())
+const tower = loadTowerRecords()
 const online = apiEnabled()
 const nameDraft = ref(profile.displayName)
 const saved = ref(false)
@@ -72,6 +74,16 @@ function saveName() {
       <StatTile label="Total runs" :value="formatCount(records.totalRuns)" />
       <StatTile label="Total chops" :value="formatCount(records.totalChops)" />
       <StatTile label="Play time" :value="formatDuration(records.totalPlaytimeMs)" />
+    </div>
+
+    <h2 class="section-title">Tower Up stats</h2>
+    <p v-if="tower.totalRuns === 0" class="empty">No runs yet. Build a tower and your stats will show up here.</p>
+    <div class="stats">
+      <StatTile label="Highest floor" :value="formatCount(tower.bestFloors)" accent />
+      <StatTile label="Best combo" :value="`x${formatCount(tower.bestCombo)}`" />
+      <StatTile label="Total runs" :value="formatCount(tower.totalRuns)" />
+      <StatTile label="Floors built" :value="formatCount(tower.totalFloors)" />
+      <StatTile label="Play time" :value="formatDuration(tower.totalPlaytimeMs)" />
     </div>
 
     <h2 class="section-title">Collection</h2>

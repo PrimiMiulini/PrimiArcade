@@ -38,7 +38,7 @@ const rewardText = (a: (typeof ACHIEVEMENTS)[number]) =>
 <template>
   <section class="page">
     <h1 class="page-title">Codex</h1>
-    <p class="intro">Everything you have met in The Forgotten Woods.</p>
+    <p class="intro">Everything you have met in Woodcutter's Forgotten Woods.</p>
 
     <div class="tabs" role="tablist">
       <button v-for="t in TABS" :key="t.id" type="button" role="tab" class="tab" :aria-selected="tab === t.id" @click="tab = t.id">
